@@ -6,6 +6,7 @@ FEATURES:
 
 ENHANCEMENTS:
 
+- `forgejo_repository`: Add `object_format_name` attribute to create SHA-256 repositories
 - `forgejo_repository`: Add `topics` attribute to manage repository topics ([#228](https://github.com/svalabs/terraform-provider-forgejo/issues/228))
 
 DEPENDENCIES:

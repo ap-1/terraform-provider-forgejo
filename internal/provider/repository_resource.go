@@ -114,6 +114,7 @@ type repositoryResourceModel struct {
 	License                       types.String `tfsdk:"license"`
 	Readme                        types.String `tfsdk:"readme"`
 	TrustModel                    types.String `tfsdk:"trust_model"`
+	ObjectFormatName              types.String `tfsdk:"object_format_name"`
 	CloneAddr                     types.String `tfsdk:"clone_addr"`
 	AuthToken                     types.String `tfsdk:"auth_token"`
 	LFS                           types.Bool   `tfsdk:"lfs"`
@@ -183,6 +184,13 @@ func (m *repositoryResourceModel) from(r *forgejo.Repository) {
 	m.Internal = types.BoolValue(r.Internal)
 	m.MirrorInterval = types.StringValue(r.MirrorInterval)
 	m.MirrorUpdated = types.StringValue(r.MirrorUpdated.Format(time.RFC3339))
+
+	// Servers without SHA-256 support omit the object format
+	if r.ObjectFormatName != "" {
+		m.ObjectFormatName = types.StringValue(r.ObjectFormatName)
+	} else {
+		m.ObjectFormatName = types.StringValue("sha1")
+	}
 
 	if m.HasPullRequests.ValueBool() {
 		// Only update PR settings if PRs are enabled
@@ -1120,6 +1128,19 @@ func (r *repositoryResource) Schema(_ context.Context, _ resource.SchemaRequest,
 					),
 				},
 			},
+			"object_format_name": schema.StringAttribute{
+				Description: "Object format (hash algorithm) of the repository, `sha1` or `sha256`. Defaults to the server's default object format. Changing this forces a new resource to be created. Migrated repositories keep the object format of their source, so this conflicts with `clone_addr`.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+				},
+				Validators: []validator.String{
+					stringvalidator.OneOf("sha1", "sha256"),
+					stringvalidator.ConflictsWith(path.MatchRoot("clone_addr")),
+				},
+			},
 			"clone_addr": schema.StringAttribute{
 				// Create-only attribute. Deliberately has no Default: Forgejo
 				// reports the original migration URL back via the API for
@@ -1341,18 +1362,19 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 		rep, res, err = r.client.MigrateRepo(copts)
 	} else {
 		tflog.Info(ctx, "Create repository", map[string]any{
-			"owner":          data.Owner.ValueString(),
-			"name":           data.Name.ValueString(),
-			"description":    data.Description.ValueString(),
-			"private":        data.Private.ValueBool(),
-			"issue_labels":   data.IssueLabels.ValueString(),
-			"auto_init":      data.AutoInit.ValueBool(),
-			"template":       data.Template.ValueBool(),
-			"gitignores":     data.Gitignores.ValueString(),
-			"license":        data.License.ValueString(),
-			"readme":         data.Readme.ValueString(),
-			"default_branch": data.DefaultBranch.ValueString(),
-			"trust_model":    forgejo.TrustModel(data.TrustModel.ValueString()),
+			"owner":              data.Owner.ValueString(),
+			"name":               data.Name.ValueString(),
+			"description":        data.Description.ValueString(),
+			"private":            data.Private.ValueBool(),
+			"issue_labels":       data.IssueLabels.ValueString(),
+			"auto_init":          data.AutoInit.ValueBool(),
+			"template":           data.Template.ValueBool(),
+			"gitignores":         data.Gitignores.ValueString(),
+			"license":            data.License.ValueString(),
+			"readme":             data.Readme.ValueString(),
+			"default_branch":     data.DefaultBranch.ValueString(),
+			"trust_model":        forgejo.TrustModel(data.TrustModel.ValueString()),
+			"object_format_name": data.ObjectFormatName.ValueString(),
 		})
 
 		// Generate API request body from plan
@@ -1368,6 +1390,8 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 			Readme:        data.Readme.ValueString(),
 			DefaultBranch: data.DefaultBranch.ValueString(),
 			TrustModel:    forgejo.TrustModel(data.TrustModel.ValueString()),
+			// Unknown when unconfigured, which sends an empty string for the server default
+			ObjectFormatName: data.ObjectFormatName.ValueString(),
 		}
 
 		// Validate API request body
