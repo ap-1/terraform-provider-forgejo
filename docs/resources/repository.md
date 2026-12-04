@@ -213,6 +213,7 @@ import {
 - `milestones` (Boolean) Whether to migrate milestones. Changing this forces a new resource to be created. **Note**: This setting is only effective if `clone_addr` is set.
 - `mirror` (Boolean) Is the repository a mirror? Changing this forces a new resource to be created. **Note**: This setting is only effective if `clone_addr` is set.
 - `mirror_interval` (String) Mirror interval of the repository. **Note**: This setting is only effective if `mirror` is `true`.
+- `object_format_name` (String) Object format of the repository, `sha1` or `sha256`. Changing this forces a new resource to be created.
 - `owner` (String) Owner of the repository (user or organization). Changing this forces a new resource to be created.
 - `private` (Boolean) Is the repository private?
 - `readme` (String) Readme of the repository to create. Changing this forces a new resource to be created.
